@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6b3a">
+<title>Log Book Harian</title>
+<meta name="claude:search" content="Log book aktivitas harian untuk mencatat kegiatan kerja dari HP. Pengguna menambah, mengubah, menghapus catatan, melampirkan foto, surat tugas, dan materi, serta mencadangkan data. Tampilan sederhana bernuansa hijau.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f2;--card:#fff;--ink:#1c2a1f;--mut:#617064;--line:#d8ded5;--acc:#1f6b3a;--on:#fff;--bad:#b3362c;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121813;--card:#1b231d;--ink:#e6ede5;--mut:#9aab9d;--line:#303b32;--acc:#6fc48a;--on:#0d1a11;--bad:#ff8a7e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121813;--card:#1b231d;--ink:#e6ede5;--mut:#9aab9d;--line:#303b32;--acc:#6fc48a;--on:#0d1a11;--bad:#ff8a7e;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}h1{margin:0 0 4px;font-size:1.4rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+label{display:block;margin:10px 0 0;font-size:.9rem;color:var(--mut)}
+input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+button{padding:10px 14px;border:1px solid var(--acc);border-radius:8px;background:none;color:var(--acc);font:inherit;cursor:pointer}
+button.pri{background:var(--acc);color:var(--on)}button.del{border-color:var(--bad);color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.row>.g{flex:1;min-width:130px}
+.th{display:inline-block;position:relative}.th img{width:80px;height:80px;object-fit:cover;border-radius:8px}
+.th button{position:absolute;top:2px;right:2px;padding:0 7px;background:var(--card)}
+small,.mut{color:var(--mut)}.tag{font-size:.75rem;border:1px solid var(--acc);color:var(--acc);border-radius:99px;padding:1px 8px}
+p{white-space:pre-wrap;margin:8px 0;overflow-wrap:anywhere}[hidden]{display:none!important}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0}nav button{padding:8px 2px;font-size:.85rem}nav button[aria-current=page]{background:var(--acc);color:var(--on)}
+details.card{margin:6px 0;padding:10px 12px}summary{cursor:pointer;overflow-wrap:anywhere}
+</style>
+<main>
+<h1>Log Book Harian</h1>
+<small id="note">Data tersimpan hanya di perangkat dan browser ini. Cadangkan secara berkala.</small>
+
+<nav><button data-v="input">Input</button><button data-v="daftar">Kegiatan</button><button data-v="ringkasan">Ringkasan</button><button data-v="laporan">Laporan</button></nav>
+
+<section id="v_daftar" hidden>
+  <div class="row"><select id="mode" class="g" aria-label="Filter"><option value="bulan">Per bulan</option><option value="minggu">Per minggu</option><option value="hari">Per hari</option></select><input type="month" id="month" class="g" aria-label="Bulan"><input type="date" id="day" class="g" aria-label="Tanggal" hidden></div>
+  <p class="mut" id="count"></p><div id="list"></div>
+  <div class="row"><button id="backup">Cadangkan data</button><button id="restore">Pulihkan cadangan</button><input type="file" id="rfile" accept=".json" hidden></div>
+</section>
+<section id="v_ringkasan" hidden><label>Bulan<input type="month" id="smonth"></label><div class="card" id="sum"></div></section>
+<section id="v_laporan" hidden><label>Bulan<input type="month" id="rmonth"></label><div class="card" id="rep"></div>
+  <div class="row"><button class="pri g" disabled>Generate laporan (tahap berikutnya)</button></div></section>
+
+<form id="form" class="card" hidden>
+  <strong id="ftitle"></strong>
+  <div class="row"><label class="g">Tanggal *<input type="date" name="tanggal" required></label><label class="g">Waktu *<input type="time" name="waktu" required></label></div>
+  <label>Judul kegiatan *<input name="judul" required></label>
+  <label>Tempat *<input name="tempat" required></label>
+  <label>Isi kegiatan (poin-poin) *<textarea name="isi" rows="5" required></textarea></label>
+  <label>Jenis *<select name="dinas" required><option value="">Pilih…</option><option>Dinas</option><option>Bukan dinas</option></select></label>
+  <div class="row"><label class="g">Nama poktan (opsional)<input name="poktan"></label><label class="g">Jumlah petani (opsional)<input type="number" min="0" name="jumlah"></label></div>
+  <label>GPS<input name="gps" placeholder="-8.58, 116.11"></label>
+  <div class="row"><button type="button" id="gpsb">Ambil lokasi</button></div>
+  <label>Foto<input type="file" id="foto" accept="image/*" multiple></label><div class="row" id="p_foto"></div>
+  <label>Surat tugas (foto/PDF)<input type="file" id="surat" accept="image/*,.pdf" multiple></label><div class="row" id="p_surat"></div>
+  <label>Materi / juknis<input type="file" id="materi" multiple></label><div class="row" id="p_materi"></div>
+  <div class="row"><button class="pri g" id="save">Simpan</button><button type="button" id="cancel">Batal</button></div>
+</form>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id), F=$('form'), KINDS=['foto','surat','materi'];
+const FIELDS=['tanggal','waktu','judul','tempat','isi','dinas','poktan','jumlah','gps'];
+let db=null, items=[], cur=null, busy=0, downloads=null;
+const say=t=>$('msg').textContent=t;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+
+function open(){return new Promise((ok,no)=>{const r=indexedDB.open('logbook',1);r.onupgradeneeded=()=>r.result.createObjectStore('k',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function tx(mode,fn){return new Promise((ok,no)=>{const t=db.transaction('k',mode),r=fn(t.objectStore('k'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
+async function put(x){if(db)await tx('readwrite',s=>s.put(x));items=items.filter(i=>i.id!==x.id).concat(x)}
+async function remove(id){if(db)await tx('readwrite',s=>s.delete(id));items=items.filter(i=>i.id!==id)}
+
+const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+async function pack(f){
+  let data=await read(f);
+  if(f.type.startsWith('image/')){
+    const img=new Image();img.src=data;
+    try{await img.decode();const s=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=img.width*s;c.height=img.height*s;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+      data=c.toDataURL('image/jpeg',.82)}catch(e){}
+  }
+  return {name:f.name,data};
+}
+function previews(){
+  for(const k of KINDS){
+    const box=$('p_'+k);box.textContent='';
+    cur[k].forEach((f,i)=>{
+      const w=el('span','','th');
+      if(f.data.startsWith('data:image/')){const m=el('img');m.src=f.data;m.alt=f.name;w.append(m)}else w.append(el('span',f.name+' '));
+      const b=el('button','×');b.type='button';b.setAttribute('aria-label','Hapus lampiran '+f.name);
+      if(!f.data.startsWith('data:image/'))b.style.position='static';
+      b.onclick=()=>{cur[k].splice(i,1);previews()};w.append(b);box.append(w);
+    });
+  }
+}
+for(const k of KINDS)$(k).onchange=async e=>{
+  const files=[...e.target.files],target=cur;e.target.value='';busy++;$('save').disabled=true;say('Memproses lampiran…');
+  try{for(const f of files)target[k].push(await pack(f));say('')}catch(x){say('Lampiran gagal dibaca.')}
+  if(!--busy)$('save').disabled=false;
+  if(cur===target)previews();
+};
+
+function edit(x){
+  cur={id:x?x.id:Date.now()+'-'+Math.random().toString(36).slice(2)};
+  F.reset();for(const k of KINDS)cur[k]=x?[...x[k]]:[];
+  if(x)for(const n of FIELDS)F.elements[n].value=x[n]||'';
+  else{const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString();F.elements.tanggal.value=d.slice(0,10);F.elements.waktu.value=d.slice(11,16)}
+  previews();say('');$('ftitle').textContent=x?'Ubah kegiatan':'Kegiatan baru';
+}
+function go(v){
+  F.hidden=v!=='input';for(const n of ['daftar','ringkasan','laporan'])$('v_'+n).hidden=v!==n;
+  for(const b of document.querySelectorAll('nav button'))b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
+  say('');render();scrollTo(0,0);
+}
+const fromHash=()=>{const v=location.hash.slice(1);go(['daftar','ringkasan','laporan'].includes(v)?v:'input')};
+const nav=v=>{location.hash===('#'+v)?go(v):location.hash=v};
+const close=()=>{edit();nav('daftar')};
+F.onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  for(const n of FIELDS)cur[n]=F.elements[n].value.trim();
+  try{await put({...cur});$('mode').value='bulan';$('month').value=cur.tanggal.slice(0,7);filterUI();close();setTimeout(()=>say('Tersimpan.'),50)}
+  catch(x){say('Gagal menyimpan. Ruang browser mungkin penuh.')}
+};
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>nav(b.dataset.v);
+onhashchange=fromHash;
+$('cancel').onclick=()=>{close()};
+const filterUI=()=>{const m=$('mode').value==='bulan';$('month').hidden=!m;$('day').hidden=m};
+$('mode').onchange=()=>{filterUI();render()};
+for(const i of ['month','day','smonth','rmonth'])$(i).onchange=()=>render();
+$('gpsb').onclick=()=>{
+  const fail=()=>say('Lokasi tidak bisa diambil di sini. Isi manual bila perlu.');
+  if(!navigator.geolocation)return fail();
+  navigator.geolocation.getCurrentPosition(p=>F.elements.gps.value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6),fail,{timeout:10000});
+};
+
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const inMonth=m=>items.filter(x=>m&&x.tanggal.startsWith(m));
+function lines(box,arr){box.textContent='';for(const [a,b] of arr){const r=el('p');r.append(el('span',a+': '),el('strong',String(b)));box.append(r)}}
+function filtered(){
+  const mode=$('mode').value;
+  if(mode==='bulan')return inMonth($('month').value);
+  const v=$('day').value;if(!v)return [];
+  if(mode==='hari')return items.filter(x=>x.tanggal===v);
+  const a=new Date(v+'T12:00');a.setDate(a.getDate()-(a.getDay()+6)%7);
+  const b=new Date(a);b.setDate(b.getDate()+6);
+  return items.filter(x=>x.tanggal>=iso(a)&&x.tanggal<=iso(b));
+}
+function render(){
+  const rows=filtered().sort((a,b)=>(b.tanggal+b.waktu).localeCompare(a.tanggal+a.waktu));
+  $('count').textContent=rows.length?rows.length+' kegiatan'+($('mode').value==='minggu'?' (Senin–Minggu)':''):'Belum ada kegiatan pada periode ini.';
+  const opened=new Set([...$('list').querySelectorAll('details[open]')].map(d=>d.dataset.id));
+  $('list').textContent='';
+  for(const x of rows){
+    const c=el('details','','card');c.dataset.id=x.id;c.open=opened.has(x.id);
+    c.append(el('summary',x.judul),el('small',x.tanggal.split('-').reverse().join('/')+' '+x.waktu+' · '+x.tempat+' · '+x.dinas),el('p',x.isi));
+    const info=[x.poktan,x.jumlah&&x.jumlah+' petani',x.gps,x.surat.length&&x.surat.length+' surat tugas',x.materi.length&&x.materi.length+' materi'].filter(Boolean);
+    if(info.length)c.append(el('small',info.join(' · ')));
+    const ph=el('div','','row');for(const f of x.foto){const i=el('img');i.src=f.data;i.alt=f.name;const w=el('span','','th');w.append(i);ph.append(w)}
+    const act=el('div','','row'),e=el('button','Edit'),d=el('button','Hapus','del');
+    e.onclick=()=>{edit(x);nav('input')};
+    d.onclick=async()=>{
+      if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Ketuk lagi untuk menghapus';setTimeout(()=>{delete d.dataset.sure;d.textContent='Hapus'},4000);return}
+      try{await remove(x.id);if(cur.id===x.id)edit();render();say('Catatan dihapus.')}catch(z){say('Gagal menghapus.')}
+    };
+    act.append(e,d);c.append(ph,act);$('list').append(c);
+  }
+  const s=inMonth($('smonth').value), n=f=>s.filter(f).length;
+  lines($('sum'),[['Total kegiatan',s.length],['Dinas',n(x=>x.dinas==='Dinas')],['Bukan dinas',n(x=>x.dinas!=='Dinas')],['Hari berkegiatan',new Set(s.map(x=>x.tanggal)).size],['Poktan didampingi',new Set(s.map(x=>(x.poktan||'').toLowerCase()).filter(Boolean)).size],['Jumlah petani (akumulasi)',s.reduce((t,x)=>t+(+x.jumlah||0),0)],['Foto',s.reduce((t,x)=>t+x.foto.length,0)]]);
+  const r=inMonth($('rmonth').value), k=f=>r.filter(f).length;
+  lines($('rep'),[['Kegiatan bulan ini',r.length],['Bahan kedinasan (bertanda Dinas)',k(x=>x.dinas==='Dinas')],['Kegiatan dengan minimal 2 foto',k(x=>x.foto.length>=2)+' (ZI butuh 7)'],['Kegiatan dengan surat tugas',k(x=>x.surat.length)]]);
+}
+$('backup').onclick=async()=>{
+  if(!downloads){const u=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'})),l=el('a');l.href=u;l.download='cadangan-logbook.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);return}
+  try{await downloads.save({filename:'cadangan-logbook.json',data:JSON.stringify(items)})}catch(e){say('Cadangan batal atau gagal diunduh.')}
+};
+$('restore').onclick=()=>$('rfile').click();
+$('rfile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());let n=0,skip=0;
+    for(const x of data){
+      if(!x.id||typeof x.tanggal!=='string'||!KINDS.every(k=>Array.isArray(x[k])))throw 0;
+      if(items.some(i=>i.id===x.id)){skip++;continue}
+      await put(x);n++;
+    }
+    render();say(n+' catatan dipulihkan, '+skip+' sudah ada.');
+  }catch(x){render();say('File cadangan tidak valid atau gagal disimpan.')}
+};
+(async()=>{
+  const today=iso(new Date());$('day').value=today;for(const i of ['month','smonth','rmonth'])$(i).value=today.slice(0,7);
+  edit();fromHash();
+  try{db=await open();items=await tx('readonly',s=>s.getAll())}
+  catch(e){db=null;$('note').textContent='Penyimpanan browser tidak tersedia: data akan hilang saat halaman ditutup.'}
+  render();
+  try{downloads=await window.claude?.use('downloads')}catch(e){}
+})();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();</script>
