@@ -40,7 +40,7 @@ details.card{margin:6px 0;padding:10px 12px}summary{cursor:pointer;overflow-wrap
 </section>
 <section id="v_ringkasan" hidden><label>Bulan<input type="month" id="smonth"></label><div class="card" id="sum"></div></section>
 <section id="v_laporan" hidden><label>Bulan<input type="month" id="rmonth"></label><div class="card" id="rep"></div>
-  <div class="row"><button class="pri g" disabled>Generate laporan (tahap berikutnya)</button></div></section>
+  <div id="lap"></div></section>
 
 <form id="form" class="card" hidden>
   <strong id="ftitle"></strong>
@@ -197,4 +197,6 @@ $('rfile').onchange=async e=>{
 })();
 </script>
 <script src="sync.js"></script>
+<script src="docx.js"></script>
+<script src="laporan.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();</script>
