@@ -28,7 +28,8 @@ details.card{margin:6px 0;padding:10px 12px}summary{cursor:pointer;overflow-wrap
 </style>
 <main>
 <h1>Log Book Harian</h1>
-<small id="note">Data tersimpan hanya di perangkat dan browser ini. Cadangkan secara berkala.</small>
+<small id="note">Data disimpan di perangkat, lalu disinkronkan ke Google Drive.</small>
+<div class="row"><button type="button" id="drive">Sinkronkan Drive</button><small id="dstat" role="status">Belum terhubung.</small></div>
 
 <nav><button data-v="input">Input</button><button data-v="daftar">Kegiatan</button><button data-v="ringkasan">Ringkasan</button><button data-v="laporan">Laporan</button></nav>
 
@@ -67,8 +68,8 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textCont
 
 function open(){return new Promise((ok,no)=>{const r=indexedDB.open('logbook',1);r.onupgradeneeded=()=>r.result.createObjectStore('k',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function tx(mode,fn){return new Promise((ok,no)=>{const t=db.transaction('k',mode),r=fn(t.objectStore('k'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
-async function put(x){if(db)await tx('readwrite',s=>s.put(x));items=items.filter(i=>i.id!==x.id).concat(x)}
-async function remove(id){if(db)await tx('readwrite',s=>s.delete(id));items=items.filter(i=>i.id!==id)}
+async function put(x){x.updated=Date.now();if(db)await tx('readwrite',s=>s.put(x));items=items.filter(i=>i.id!==x.id).concat(x);window.changed?.()}
+async function remove(id){if(db)await tx('readwrite',s=>s.put({id,deleted:true,updated:Date.now()}));items=items.filter(i=>i.id!==id);window.changed?.()}
 
 const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
 async function pack(f){
@@ -189,10 +190,11 @@ $('rfile').onchange=async e=>{
 (async()=>{
   const today=iso(new Date());$('day').value=today;for(const i of ['month','smonth','rmonth'])$(i).value=today.slice(0,7);
   edit();fromHash();
-  try{db=await open();items=await tx('readonly',s=>s.getAll())}
+  try{db=await open();items=(await tx('readonly',s=>s.getAll())).filter(x=>!x.deleted)}
   catch(e){db=null;$('note').textContent='Penyimpanan browser tidak tersedia: data akan hilang saat halaman ditutup.'}
   render();
   try{downloads=await window.claude?.use('downloads')}catch(e){}
 })();
 </script>
+<script src="sync.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();</script>
