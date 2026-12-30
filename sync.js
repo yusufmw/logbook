@@ -73,10 +73,10 @@ function loadGoogle(){
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';
   s.onload=()=>{client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file',
     callback:r=>{
-      if(r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.file'))return status('Izin Drive belum diberikan.');
+      if(r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.file'))return status('Izin Drive belum diberikan ('+(r.error||'kotak izin Drive tidak dicentang')+').');
       token=r.access_token;expires=Date.now()+(r.expires_in-60)*1000;sync();
     },
-    error_callback:()=>status('Login Google dibatalkan atau jendela pop-up diblokir.')})};
+    error_callback:e=>status(e.type==='popup_failed_to_open'?'Jendela login gagal dibuka (popup_failed_to_open).':e.type==='popup_closed'?'Jendela login tertutup sebelum izin selesai (popup_closed).':'Login gagal ('+e.type+': '+e.message+').')})};
   s.onerror=()=>s.remove();
   document.head.append(s);
 }
