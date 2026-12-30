@@ -1,7 +1,7 @@
 // Sinkronisasi Google Drive: satu file JSON per kegiatan, perubahan terbaru yang dipakai.
 const CLIENT_ID='900650100706-ug0vggqt2lvi0cr4t472251era8dli0q.apps.googleusercontent.com';
 const API='https://www.googleapis.com/drive/v3/files', UP='https://www.googleapis.com/upload/drive/v3/files';
-let token='', expires=0, client=null, running=false, again=false, timer;
+let token='', expires=0, running=false, again=false, timer;
 const status=t=>$('dstat').textContent=t;
 const valid=()=>token&&Date.now()<expires;
 
@@ -68,22 +68,31 @@ async function sync(){
 // dipanggil setelah simpan atau hapus
 function changed(){status('Ada perubahan yang belum tersinkron.');clearTimeout(timer);timer=setTimeout(sync,1500)}
 
-function loadGoogle(){
-  if(window.google?.accounts)return;
-  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';
-  s.onload=()=>{client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file',
-    callback:r=>{
-      if(r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.file'))return status('Izin Drive belum diberikan ('+(r.error||'kotak izin Drive tidak dicentang')+').');
-      token=r.access_token;expires=Date.now()+(r.expires_in-60)*1000;sync();
-    },
-    error_callback:e=>status(e.type==='popup_failed_to_open'?'Jendela login gagal dibuka (popup_failed_to_open).':e.type==='popup_closed'?'Jendela login tertutup sebelum izin selesai (popup_closed).':'Login gagal ('+e.type+': '+e.message+').')})};
-  s.onerror=()=>s.remove();
-  document.head.append(s);
+// login dengan pindah halaman (tanpa pop-up)
+const SCOPE='https://www.googleapis.com/auth/drive.file', BACK=location.origin+location.pathname.replace(/index\.html$/,'');
+function login(){
+  const state=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  sessionStorage.setItem('oauth_state',state);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:CLIENT_ID,redirect_uri:BACK,response_type:'token',scope:SCOPE,state}));
+}
+function start(){db?sync():setTimeout(start,300)}
+function resume(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.has('access_token')||h.has('error')){
+    history.replaceState(null,'',location.pathname);
+    if(h.get('state')!==sessionStorage.getItem('oauth_state'))return status('Login tidak valid, coba lagi.');
+    sessionStorage.removeItem('oauth_state');
+    if(h.has('error'))return status('Login gagal ('+h.get('error')+').');
+    if(!(h.get('scope')||'').split(' ').includes(SCOPE))return status('Izin Drive belum diberikan.');
+    sessionStorage.setItem('drive_token',JSON.stringify({token:h.get('access_token'),expires:Date.now()+(h.get('expires_in')-60)*1000}));
+  }
+  try{({token,expires}=JSON.parse(sessionStorage.getItem('drive_token'))||{token:'',expires:0})}catch(e){}
+  if(valid())start();
 }
 $('drive').onclick=()=>{
   if(valid())return sync();
-  if(!client){loadGoogle();return status(navigator.onLine?'Menyiapkan login, ketuk sekali lagi.':'Sedang offline.')}
-  client.requestAccessToken();
+  if(!navigator.onLine)return status('Sedang offline.');
+  login();
 };
-addEventListener('online',()=>{loadGoogle();if(valid())sync()});
-loadGoogle();
+addEventListener('online',()=>{if(valid())sync()});
+resume();
